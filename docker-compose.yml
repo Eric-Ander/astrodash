@@ -5,23 +5,24 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile
-    container_name: astroweather
+    container_name: ${CONTAINER_NAME:-astrodash}
     restart: unless-stopped
     ports:
-      - "3000:3000"
+      - "${HOST_PORT:-3000}:3000"
     environment:
-      - NODE_ENV=production
+      - NODE_ENV=${NODE_ENV:-production}
       - PORT=3000
       - OPENWEATHER_API_KEY=${OPENWEATHER_API_KEY}
-      - DATABASE_PATH=/app/data/astroweather.db
-      - CACHE_DURATION=60
+      - DATABASE_PATH=/app/data/astrodash.db
+      - CACHE_DURATION=${CACHE_DURATION:-60}
       - JWT_SECRET=${JWT_SECRET}
       - RESEND_API_KEY=${RESEND_API_KEY}
       - EMAIL_FROM=${EMAIL_FROM}
       - APP_URL=${APP_URL}
       - NOTIFICATION_SCHEDULE=${NOTIFICATION_SCHEDULE:-0 14 * * *}
+      - ENABLE_DEBUG=${ENABLE_DEBUG:-false}
     volumes:
-      - ./backend/data:/app/data
+      - ${DATA_DIR:-./backend/data}:/app/data
       - ./frontend/public:/app/frontend/public:ro
       - ./cards:/app/cards:ro
     healthcheck:
@@ -31,8 +32,8 @@ services:
       retries: 3
       start_period: 40s
     networks:
-      - astroweather-network
+      - astrodash-network
 
 networks:
-  astroweather-network:
+  astrodash-network:
     driver: bridge
