@@ -44,7 +44,8 @@ export class BaseCard extends LitElement {
       border-radius: 12px;
       box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
       border: 2px solid var(--card-border, #4a5568);
-      overflow: hidden;
+      overflow: visible;
+      position: relative;
       transition: all 0.3s ease;
     }
 
@@ -301,6 +302,14 @@ export class BaseCard extends LitElement {
     return html`<div class="card-empty">No data</div>`;
   }
 
+  /**
+   * Override in subclasses to inject extra elements into the card header
+   * (e.g. an info button). Rendered just before the expand chevron.
+   */
+  renderHeaderActions() {
+    return '';
+  }
+
   render() {
     return html`
       <div class="card">
@@ -313,6 +322,7 @@ export class BaseCard extends LitElement {
                 ${this.cardTitle
                   ? html`<h3 class="card-header-title">${this.cardTitle}</h3>`
                   : ''}
+                ${this.renderHeaderActions()}
                 <span class="card-expand-icon ${this._expanded ? 'expanded' : ''}">▼</span>
               </div>
             `

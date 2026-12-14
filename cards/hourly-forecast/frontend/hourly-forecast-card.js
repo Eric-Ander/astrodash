@@ -7,6 +7,7 @@ class HourlyForecastCard extends BaseCard {
     _multiDay: { type: Boolean, state: true },
     _expandedHours: { type: Object, state: true },
     _expandedNights: { type: Object, state: true },
+    _showInfo: { type: Boolean, state: true },
   };
 
   static get cardStyles() {
@@ -263,6 +264,87 @@ class HourlyForecastCard extends BaseCard {
         font-weight: 600;
       }
 
+      /* ── Info button & panel ── */
+      .info-btn {
+        background: none;
+        border: 1px solid #4a5568;
+        border-radius: 50%;
+        width: 22px;
+        height: 22px;
+        font-size: 0.75rem;
+        color: #888;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        transition: color 0.15s, border-color 0.15s;
+        line-height: 1;
+      }
+
+      .info-btn:hover {
+        color: #00d4ff;
+        border-color: #00d4ff;
+      }
+
+      .info-panel {
+        position: absolute;
+        top: 52px;
+        right: 16px;
+        z-index: 100;
+        background: #0d1f3c;
+        border: 1px solid #2d4a7a;
+        border-radius: 10px;
+        padding: 16px;
+        width: min(340px, calc(100vw - 32px));
+        box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+        font-size: 0.8rem;
+        color: #ccc;
+        line-height: 1.5;
+      }
+
+      .info-panel-close {
+        position: absolute;
+        top: 10px;
+        right: 12px;
+        background: none;
+        border: none;
+        color: #888;
+        font-size: 1rem;
+        cursor: pointer;
+        line-height: 1;
+      }
+
+      .info-panel-close:hover { color: #fff; }
+
+      .info-section {
+        margin-bottom: 14px;
+      }
+
+      .info-section:last-child { margin-bottom: 0; }
+
+      .info-section h4 {
+        margin: 0 0 6px;
+        font-size: 0.75rem;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        color: #00d4ff;
+        font-weight: 700;
+      }
+
+      .info-row {
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 3px 0;
+        border-bottom: 1px solid rgba(255,255,255,0.05);
+      }
+
+      .info-row:last-child { border-bottom: none; }
+
+      .info-row .key { color: #aaa; }
+      .info-row .val { color: #eee; font-weight: 600; text-align: right; }
+
       @media (max-width: 600px) {
         .hour-row {
           grid-template-columns: 48px 28px 1fr 36px;
@@ -309,6 +391,66 @@ class HourlyForecastCard extends BaseCard {
     this._multiDay = false;
     this._expandedHours = new Set();
     this._expandedNights = new Set();
+    this._showInfo = false;
+  }
+
+  renderHeaderActions() {
+    return html`
+      <button
+        class="info-btn"
+        title="About this data"
+        @click=${e => { e.stopPropagation(); this._showInfo = !this._showInfo; }}
+      >ℹ</button>
+      ${this._showInfo ? this.renderInfoPanel() : ''}
+    `;
+  }
+
+  renderInfoPanel() {
+    return html`
+      <div class="info-panel" @click=${e => e.stopPropagation()}>
+        <button class="info-panel-close" @click=${() => this._showInfo = false}>✕</button>
+
+        <div class="info-section">
+          <h4>Data Sources</h4>
+          <div class="info-row"><span class="key">🌤 Weather forecast</span><span class="val">Open-Meteo (ICON)</span></div>
+          <div class="info-row"><span class="key">👁 Atmospheric seeing</span><span class="val">7Timer! ASTRO</span></div>
+          <div class="info-row"><span class="key">📍 Location search</span><span class="val">OpenWeatherMap</span></div>
+        </div>
+
+        <div class="info-section">
+          <h4>Astronomy Score (0 – 100)</h4>
+          <div class="info-row"><span class="key">Cloud cover</span><span class="val">up to 45 pts</span></div>
+          <div class="info-row"><span class="key">Precipitation probability</span><span class="val">up to 15 pts</span></div>
+          <div class="info-row"><span class="key">Visibility</span><span class="val">up to 15 pts</span></div>
+          <div class="info-row"><span class="key">Humidity</span><span class="val">up to 10 pts</span></div>
+          <div class="info-row"><span class="key">Atmospheric seeing</span><span class="val">up to 10 pts</span></div>
+          <div class="info-row"><span class="key">Dew point spread</span><span class="val">up to 5 pts</span></div>
+        </div>
+
+        <div class="info-section">
+          <h4>Score Ratings</h4>
+          <div class="info-row"><span class="key" style="color:#00ff00">■</span><span class="key">Excellent</span><span class="val">90 – 100</span></div>
+          <div class="info-row"><span class="key" style="color:#7fff00">■</span><span class="key">Very Good</span><span class="val">75 – 89</span></div>
+          <div class="info-row"><span class="key" style="color:#ffff00">■</span><span class="key">Good</span><span class="val">60 – 74</span></div>
+          <div class="info-row"><span class="key" style="color:#ffa500">■</span><span class="key">Fair</span><span class="val">45 – 59</span></div>
+          <div class="info-row"><span class="key" style="color:#ff6600">■</span><span class="key">Poor</span><span class="val">30 – 44</span></div>
+          <div class="info-row"><span class="key" style="color:#ff0000">■</span><span class="key">Very Poor</span><span class="val">0 – 29</span></div>
+        </div>
+
+        <div class="info-section">
+          <h4>Seeing (7Timer, 1 = best)</h4>
+          <div class="info-row"><span class="key">1 – 2</span><span class="val" style="color:#7fff00">Excellent</span></div>
+          <div class="info-row"><span class="key">3</span><span class="val" style="color:#7fff00">Good</span></div>
+          <div class="info-row"><span class="key">4 – 5</span><span class="val" style="color:#ffff00">Average</span></div>
+          <div class="info-row"><span class="key">6</span><span class="val" style="color:#ff6600">Poor</span></div>
+          <div class="info-row"><span class="key">7 – 8</span><span class="val" style="color:#ff0000">Very Poor</span></div>
+        </div>
+
+        <div style="margin-top:12px; font-size:0.7rem; color:#666; border-top:1px solid #1e3a5f; padding-top:10px;">
+          Dew point spread &lt; 3 °C → ⚠️ fog risk. Cloud layers: L = low, M = mid, H = high altitude.
+        </div>
+      </div>
+    `;
   }
 
   renderSummary() {
