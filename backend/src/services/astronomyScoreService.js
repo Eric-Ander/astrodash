@@ -45,23 +45,33 @@ class AstronomyScoreService {
 
   /**
    * Cloud score (0-45 pts).
-   * When per-layer data is available, low clouds are weighted most heavily
-   * because they block the entire sky; high/thin cirrus allows some observation.
+   * Uses clouds.all (total sky coverage) as the primary measure — this is the
+   * actual fraction of sky blocked and must drive the score. Layer data only
+   * applies modest adjustments:
+   *   - Substantial low clouds (stratus, fog) → small extra penalty
+   *   - Sky dominated by thin cirrus with minimal low+mid → small leniency
    */
   calculateCloudScore(clouds) {
-    let effectiveCover;
+    const total = clouds.all ?? 100;
 
-    if (clouds.low != null && clouds.mid != null && clouds.high != null) {
-      effectiveCover = (
-        clouds.low  * 0.60 +   // low clouds nearly opaque
-        clouds.mid  * 0.30 +   // mid clouds mostly block view
-        clouds.high * 0.10     // high/thin cirrus allows limited observation
-      );
-    } else {
-      effectiveCover = clouds.all ?? 100;
+    if (clouds.low == null || clouds.mid == null || clouds.high == null) {
+      return 45 * (1 - total / 100);
     }
 
-    return 45 * (1 - effectiveCover / 100);
+    let effective = total;
+
+    // Low cloud penalty: stratus/fog are hardest to observe through
+    if (clouds.low > 30) {
+      effective = Math.min(100, effective + clouds.low * 0.10);
+    }
+
+    // High-cirrus leniency: when thin cirrus dominates and low/mid are clear
+    const highDominated = clouds.high >= 50 && clouds.low < 20 && clouds.mid < 30;
+    if (highDominated) {
+      effective = Math.max(0, effective - clouds.high * 0.20);
+    }
+
+    return 45 * (1 - effective / 100);
   }
 
   /**
