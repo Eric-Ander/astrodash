@@ -76,14 +76,15 @@ class WeatherController {
       const lightPollution = await lightPollutionService.getLightPollution(lat, lon);
 
       // Build response
+      const coordFallback = `${lat.toFixed(4)}°, ${lon.toFixed(4)}°`;
       const response = {
         location: {
-          name: locationName || tonightForecast.location.city,
+          name: locationName || tonightForecast.location.city || coordFallback,
           coordinates: {
             lat: tonightForecast.location.lat,
             lon: tonightForecast.location.lon
           },
-          country: tonightForecast.location.country
+          country: tonightForecast.location.country || null
         },
         tonight: {
           start: tonightForecast.tonight_start,
@@ -204,14 +205,15 @@ class WeatherController {
       });
 
       // Build response
+      const coordFallback = `${lat.toFixed(4)}°, ${lon.toFixed(4)}°`;
       const response = {
         location: {
-          name: locationName || multiDayForecast.location.city,
+          name: locationName || multiDayForecast.location.city || coordFallback,
           coordinates: {
             lat: multiDayForecast.location.lat,
             lon: multiDayForecast.location.lon
           },
-          country: multiDayForecast.location.country
+          country: multiDayForecast.location.country || null
         },
         nights: processedNights
       };

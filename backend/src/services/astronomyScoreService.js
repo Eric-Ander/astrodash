@@ -1,76 +1,122 @@
 /**
- * Calculate astronomy quality score based on weather conditions
- * Score ranges from 0-100, where 100 is perfect conditions for stargazing
+ * Calculate astronomy quality score based on weather and atmospheric conditions.
+ * Score ranges from 0-100, where 100 is perfect conditions for stargazing.
+ *
+ * Max points per category:
+ *   Cloud cover (layers weighted):  45
+ *   Precipitation probability:       15
+ *   Visibility:                      15
+ *   Humidity:                        10
+ *   Dew point spread (fog risk):      5
+ *   Atmospheric seeing (7Timer):     10
+ *                               Total: 100
+ *
+ * When seeing data is unavailable a neutral 7/10 is assumed.
  */
 class AstronomyScoreService {
-  /**
-   * Calculate overall astronomy score for a single forecast item
-   */
-  calculateScore(forecastItem) {
-    const cloudScore = this.calculateCloudScore(forecastItem.clouds?.all || 100);
-    const visibilityScore = this.calculateVisibilityScore(forecastItem.visibility || 0);
-    const humidityScore = this.calculateHumidityScore(forecastItem.main?.humidity || 100);
-    const precipitationScore = this.calculatePrecipitationScore(forecastItem.pop || 0);
 
-    // Weighted average
-    const totalScore = (
-      cloudScore * 0.50 +          // 50% weight - most important
-      visibilityScore * 0.20 +     // 20% weight
-      humidityScore * 0.15 +       // 15% weight
-      precipitationScore * 0.15    // 15% weight
-    );
+  calculateScore(item) {
+    const clouds  = item.clouds || {};
+    const main    = item.main   || {};
+
+    const cloudScore    = this.calculateCloudScore(clouds);
+    const precipScore   = this.calculatePrecipitationScore(item.pop || 0);
+    const visScore      = this.calculateVisibilityScore(item.visibility || 0);
+    const humidityScore = this.calculateHumidityScore(main.humidity || 100);
+    const dewpointScore = this.calculateDewpointScore(main.temp, main.dewpoint);
+    const seeingScore   = this.calculateSeeingScore(item.seeing);
+
+    const total = Math.min(100, Math.round(
+      cloudScore + precipScore + visScore + humidityScore + dewpointScore + seeingScore
+    ));
 
     return {
-      total: Math.round(totalScore),
+      total,
       breakdown: {
-        clouds: Math.round(cloudScore),
-        visibility: Math.round(visibilityScore),
-        humidity: Math.round(humidityScore),
-        precipitation: Math.round(precipitationScore)
+        clouds:      Math.round(cloudScore),
+        precipitation: Math.round(precipScore),
+        visibility:  Math.round(visScore),
+        humidity:    Math.round(humidityScore),
+        dewpoint:    Math.round(dewpointScore),
+        seeing:      item.seeing != null ? Math.round(seeingScore) : null
       }
     };
   }
 
   /**
-   * Calculate cloud coverage score (0-50 points)
-   * 0% clouds = 50 points, 100% clouds = 0 points
+   * Cloud score (0-45 pts).
+   * When per-layer data is available, low clouds are weighted most heavily
+   * because they block the entire sky; high/thin cirrus allows some observation.
    */
-  calculateCloudScore(cloudPercentage) {
-    return 50 * (1 - cloudPercentage / 100);
+  calculateCloudScore(clouds) {
+    let effectiveCover;
+
+    if (clouds.low != null && clouds.mid != null && clouds.high != null) {
+      effectiveCover = (
+        clouds.low  * 0.60 +   // low clouds nearly opaque
+        clouds.mid  * 0.30 +   // mid clouds mostly block view
+        clouds.high * 0.10     // high/thin cirrus allows limited observation
+      );
+    } else {
+      effectiveCover = clouds.all ?? 100;
+    }
+
+    return 45 * (1 - effectiveCover / 100);
   }
 
   /**
-   * Calculate visibility score (0-20 points)
-   * >10km = 20 points, <1km = 0 points
+   * Precipitation score (0-15 pts).
+   * 0% chance = 15 pts, 100% chance = 0 pts.
+   */
+  calculatePrecipitationScore(pop) {
+    return 15 * (1 - pop);
+  }
+
+  /**
+   * Visibility score (0-15 pts).
+   * >10 km = 15 pts, <1 km = 0 pts.
    */
   calculateVisibilityScore(visibilityMeters) {
-    const visibilityKm = visibilityMeters / 1000;
-    if (visibilityKm >= 10) return 20;
-    if (visibilityKm <= 1) return 0;
-    return 20 * (visibilityKm / 10);
+    const km = visibilityMeters / 1000;
+    if (km >= 10) return 15;
+    if (km <= 1)  return 0;
+    return 15 * (km / 10);
   }
 
   /**
-   * Calculate humidity score (0-15 points)
-   * <40% = 15 points, >80% = 0 points
+   * Humidity score (0-10 pts).
+   * <40% = 10 pts, >80% = 0 pts.
    */
-  calculateHumidityScore(humidityPercentage) {
-    if (humidityPercentage <= 40) return 15;
-    if (humidityPercentage >= 80) return 0;
-    return 15 * (1 - (humidityPercentage - 40) / 40);
+  calculateHumidityScore(humidity) {
+    if (humidity <= 40) return 10;
+    if (humidity >= 80) return 0;
+    return 10 * (1 - (humidity - 40) / 40);
   }
 
   /**
-   * Calculate precipitation score (0-15 points)
-   * 0% chance = 15 points, 100% chance = 0 points
+   * Dew point spread score (0-5 pts).
+   * A small spread between temperature and dew point signals fog risk.
+   * <2°C spread = fog imminent, >7°C = dry and safe.
    */
-  calculatePrecipitationScore(precipitationProbability) {
-    return 15 * (1 - precipitationProbability);
+  calculateDewpointScore(temp, dewpoint) {
+    if (temp == null || dewpoint == null) return 3; // neutral
+    const spread = temp - dewpoint;
+    if (spread < 2) return 0;
+    if (spread < 4) return 2;
+    if (spread < 7) return 3.5;
+    return 5;
   }
 
   /**
-   * Get quality rating text based on score
+   * Seeing score (0-10 pts).
+   * Uses 7Timer! ASTRO scale: 1=excellent (<0.5"), 8=very poor (>2.5").
+   * When no data, assumes average conditions (7 pts).
    */
+  calculateSeeingScore(seeing) {
+    if (seeing == null) return 7; // neutral assumption
+    return Math.max(0, 10 * (1 - (seeing - 1) / 7));
+  }
+
   getQualityRating(score) {
     if (score >= 90) return 'Excellent';
     if (score >= 75) return 'Very Good';
@@ -80,106 +126,103 @@ class AstronomyScoreService {
     return 'Very Poor';
   }
 
-  /**
-   * Get color code for score visualization
-   */
   getScoreColor(score) {
-    if (score >= 90) return '#00ff00'; // Bright green
-    if (score >= 75) return '#7fff00'; // Light green
-    if (score >= 60) return '#ffff00'; // Yellow
-    if (score >= 45) return '#ffa500'; // Orange
-    if (score >= 30) return '#ff6600'; // Dark orange
-    return '#ff0000'; // Red
+    if (score >= 90) return '#00ff00';
+    if (score >= 75) return '#7fff00';
+    if (score >= 60) return '#ffff00';
+    if (score >= 45) return '#ffa500';
+    if (score >= 30) return '#ff6600';
+    return '#ff0000';
+  }
+
+  getSeeingLabel(seeing) {
+    if (seeing == null) return null;
+    if (seeing <= 2) return 'Excellent';
+    if (seeing <= 3) return 'Good';
+    if (seeing <= 5) return 'Average';
+    if (seeing <= 6) return 'Poor';
+    return 'Very Poor';
   }
 
   /**
-   * Process entire night forecast with scores
+   * Process an array of hourly forecast items into scored results.
    */
   processNightForecast(forecastData) {
     const processedForecast = forecastData.map(item => {
       const score = this.calculateScore(item);
-      
+      const dt = new Date(item.dt * 1000);
+
+      const temp    = item.main?.temp    != null ? Math.round(item.main.temp)    : null;
+      const dewpt   = item.main?.dewpoint != null ? Math.round(item.main.dewpoint) : null;
+      const spread  = (temp != null && dewpt != null) ? (temp - dewpt) : null;
+
       return {
-        datetime: new Date(item.dt * 1000).toISOString(),
-        time: new Date(item.dt * 1000).toLocaleTimeString('en-US', { 
-          hour: '2-digit', 
-          minute: '2-digit',
-          hour12: false 
-        }),
+        datetime: dt.toISOString(),
+        time: dt.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false }),
         weather: {
-          description: item.weather[0]?.description || 'Unknown',
-          icon: item.weather[0]?.icon || '01n'
+          description: item.weather?.[0]?.description || 'Unknown',
+          icon:        item.weather?.[0]?.icon        || '01n'
         },
         temperature: {
-          current: Math.round(item.main.temp),
-          feels_like: Math.round(item.main.feels_like)
+          current:    temp,
+          feels_like: item.main?.feels_like != null ? Math.round(item.main.feels_like) : temp
         },
-        clouds: item.clouds?.all || 0,
-        visibility: item.visibility || 0,
+        dewpoint:    dewpt,
+        dewpoint_spread: spread,
+        clouds:      item.clouds?.all ?? 0,
+        clouds_low:  item.clouds?.low ?? null,
+        clouds_mid:  item.clouds?.mid ?? null,
+        clouds_high: item.clouds?.high ?? null,
+        visibility:    item.visibility  || 0,
         visibility_km: ((item.visibility || 0) / 1000).toFixed(1),
-        humidity: item.main?.humidity || 0,
-        wind_speed: item.wind?.speed || 0,
+        humidity:  item.main?.humidity || 0,
+        wind_speed: item.wind?.speed   || 0,
         precipitation_probability: Math.round((item.pop || 0) * 100),
+        seeing:         item.seeing       ?? null,
+        seeing_label:   this.getSeeingLabel(item.seeing),
+        transparency:   item.transparency ?? null,
         astronomy_score: score.total,
         score_breakdown: score.breakdown,
-        quality_rating: this.getQualityRating(score.total),
-        score_color: this.getScoreColor(score.total)
+        quality_rating:  this.getQualityRating(score.total),
+        score_color:     this.getScoreColor(score.total)
       };
     });
 
-    // Calculate best observation time
-    const bestTime = this.findBestObservationTime(processedForecast);
-
     return {
       hourly_forecast: processedForecast,
-      best_time: bestTime,
-      summary: this.generateNightSummary(processedForecast)
+      best_time:       this.findBestObservationTime(processedForecast),
+      summary:         this.generateNightSummary(processedForecast)
     };
   }
 
-  /**
-   * Find the best hour for astronomical observations
-   */
   findBestObservationTime(processedForecast) {
-    if (!processedForecast || processedForecast.length === 0) {
-      return null;
-    }
-
-    const best = processedForecast.reduce((prev, current) => {
-      return (current.astronomy_score > prev.astronomy_score) ? current : prev;
-    });
-
+    if (!processedForecast || processedForecast.length === 0) return null;
+    const best = processedForecast.reduce((prev, cur) =>
+      cur.astronomy_score > prev.astronomy_score ? cur : prev
+    );
     return {
-      time: best.time,
-      datetime: best.datetime,
-      score: best.astronomy_score,
+      time:           best.time,
+      datetime:       best.datetime,
+      score:          best.astronomy_score,
       quality_rating: best.quality_rating
     };
   }
 
-  /**
-   * Generate summary of the night's conditions
-   */
   generateNightSummary(processedForecast) {
     if (!processedForecast || processedForecast.length === 0) {
-      return {
-        average_score: 0,
-        average_cloud_coverage: 0,
-        overall_quality: 'No Data'
-      };
+      return { average_score: 0, average_cloud_coverage: 0, overall_quality: 'No Data' };
     }
 
-    const avgScore = processedForecast.reduce((sum, item) => 
-      sum + item.astronomy_score, 0) / processedForecast.length;
-    
-    const avgClouds = processedForecast.reduce((sum, item) => 
-      sum + item.clouds, 0) / processedForecast.length;
+    const avgScore  = processedForecast.reduce((s, i) => s + i.astronomy_score, 0) / processedForecast.length;
+    const avgClouds = processedForecast.reduce((s, i) => s + i.clouds, 0) / processedForecast.length;
+    const hasSeeingData = processedForecast.some(i => i.seeing != null);
 
     return {
-      average_score: Math.round(avgScore),
+      average_score:          Math.round(avgScore),
       average_cloud_coverage: Math.round(avgClouds),
-      overall_quality: this.getQualityRating(Math.round(avgScore)),
-      total_hours: processedForecast.length
+      overall_quality:        this.getQualityRating(Math.round(avgScore)),
+      total_hours:            processedForecast.length,
+      has_seeing_data:        hasSeeingData
     };
   }
 }

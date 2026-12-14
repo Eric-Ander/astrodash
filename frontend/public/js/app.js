@@ -523,24 +523,43 @@ class AstroWeather {
 
         // Get translated labels
         const i18n = window.i18nManager;
-        const tempLabel = i18n ? i18n.t('forecast.temperature') : 'Temperature';
-        const cloudsLabel = i18n ? i18n.t('forecast.clouds') : 'Clouds';
-        const visLabel = i18n ? i18n.t('forecast.visibility') : 'Visibility';
-        const humidityLabel = i18n ? i18n.t('forecast.humidity') : 'Humidity';
-        const windLabel = i18n ? i18n.t('forecast.wind') : 'Wind';
-        const rainLabel = i18n ? i18n.t('forecast.rainChance') : 'Rain Chance';
-        
+        const tempLabel     = i18n ? i18n.t('forecast.temperature') : 'Temperature';
+        const cloudsLabel   = i18n ? i18n.t('forecast.clouds')      : 'Clouds';
+        const visLabel      = i18n ? i18n.t('forecast.visibility')   : 'Visibility';
+        const humidityLabel = i18n ? i18n.t('forecast.humidity')     : 'Humidity';
+        const windLabel     = i18n ? i18n.t('forecast.wind')         : 'Wind';
+        const rainLabel     = i18n ? i18n.t('forecast.rainChance')   : 'Rain Chance';
+
         // Translate quality rating
         const qualityRating = i18n ? i18n.translateQuality(hour.quality_rating) : hour.quality_rating;
 
-        console.log('Creating forecast item with labels:', { tempLabel, cloudsLabel, qualityRating });
+        // Cloud layers detail (shown when available)
+        const cloudsDetail = (hour.clouds_low != null)
+            ? ` <span class="clouds-layers" title="Low / Mid / High clouds">${hour.clouds_low}/${hour.clouds_mid}/${hour.clouds_high}%</span>`
+            : '';
+
+        // Dew point and fog warning
+        const dewpointHTML = (hour.dewpoint != null)
+            ? `<div class="detail-item${hour.dewpoint_spread != null && hour.dewpoint_spread < 3 ? ' fog-risk' : ''}">
+                    <span class="detail-label">Dew point</span>
+                    <span class="detail-value">${hour.dewpoint}°C${hour.dewpoint_spread != null && hour.dewpoint_spread < 3 ? ' ⚠️' : ''}</span>
+               </div>`
+            : '';
+
+        // Seeing quality (from 7Timer, shown when available)
+        const seeingHTML = (hour.seeing != null)
+            ? `<div class="detail-item">
+                    <span class="detail-label">Seeing</span>
+                    <span class="detail-value seeing-${hour.seeing <= 3 ? 'good' : hour.seeing <= 5 ? 'avg' : 'poor'}">${hour.seeing_label}</span>
+               </div>`
+            : '';
 
         item.innerHTML = `
             <div class="forecast-time">
                 <div class="time">${hour.time}</div>
                 <div class="weather-icon">${this.getWeatherEmoji(hour.weather.icon)}</div>
             </div>
-            
+
             <div class="forecast-details">
                 <div class="detail-item">
                     <span class="detail-label">${tempLabel}</span>
@@ -548,7 +567,7 @@ class AstroWeather {
                 </div>
                 <div class="detail-item">
                     <span class="detail-label">${cloudsLabel}</span>
-                    <span class="detail-value">${hour.clouds}%</span>
+                    <span class="detail-value">${hour.clouds}%${cloudsDetail}</span>
                 </div>
                 <div class="detail-item">
                     <span class="detail-label">${visLabel}</span>
@@ -558,6 +577,7 @@ class AstroWeather {
                     <span class="detail-label">${humidityLabel}</span>
                     <span class="detail-value">${hour.humidity}%</span>
                 </div>
+                ${dewpointHTML}
                 <div class="detail-item">
                     <span class="detail-label">${windLabel}</span>
                     <span class="detail-value">${hour.wind_speed} m/s</span>
@@ -566,8 +586,9 @@ class AstroWeather {
                     <span class="detail-label">${rainLabel}</span>
                     <span class="detail-value">${hour.precipitation_probability}%</span>
                 </div>
+                ${seeingHTML}
             </div>
-            
+
             <div class="forecast-score">
                 <div class="score-circle" style="background: ${hour.score_color}">
                     ${hour.astronomy_score}

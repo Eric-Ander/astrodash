@@ -900,6 +900,24 @@ body {
     color: var(--text-color);
 }
 
+/* Cloud layer detail shown inline after the cloud percentage */
+.clouds-layers {
+    font-size: 0.75rem;
+    color: var(--text-secondary);
+    margin-left: 4px;
+    font-weight: 400;
+}
+
+/* Dew point warning row */
+.detail-item.fog-risk .detail-value {
+    color: #ffa500;
+}
+
+/* Seeing quality colours */
+.seeing-good { color: #7fff00; }
+.seeing-avg  { color: #ffff00; }
+.seeing-poor { color: #ff6600; }
+
 .forecast-score {
     text-align: center;
     min-width: 100px;
