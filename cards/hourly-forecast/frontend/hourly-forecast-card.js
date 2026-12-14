@@ -396,6 +396,20 @@ class HourlyForecastCard extends BaseCard {
 
   renderHourRow(hour, key) {
     const expanded = this._expandedHours.has(key);
+
+    // Seeing colour and label helpers
+    const seeingColor = s => s <= 3 ? '#7fff00' : s <= 5 ? '#ffff00' : '#ff6600';
+
+    // Dew point spread: flag fog risk when < 3 °C
+    const spread = (hour.temperature?.current != null && hour.dewpoint != null)
+      ? (hour.temperature.current - hour.dewpoint) : null;
+    const fogRisk = spread != null && spread < 3;
+
+    // Cloud layers string when available
+    const layersStr = hour.clouds_low != null
+      ? `L ${hour.clouds_low}% / M ${hour.clouds_mid}% / H ${hour.clouds_high}%`
+      : null;
+
     return html`
       <div
         class="hour-row"
@@ -414,6 +428,11 @@ class HourlyForecastCard extends BaseCard {
           <span class="cond-item">
             <span class="cond-label">💧</span> ${hour.precipitation_probability}%
           </span>
+          ${hour.seeing != null ? html`
+          <span class="cond-item" title="Atmospheric seeing (7Timer)">
+            <span class="cond-label">👁</span>
+            <span style="color: ${seeingColor(hour.seeing)}">${hour.seeing_label}</span>
+          </span>` : ''}
         </span>
         <div class="score-badge" style="background: ${hour.score_color}">
           ${hour.astronomy_score}
@@ -439,13 +458,28 @@ class HourlyForecastCard extends BaseCard {
                 <div class="value">${hour.wind_speed} m/s</div>
               </div>
               <div class="detail-cell">
-                <div class="label">Quality</div>
-                <div class="value">${hour.quality_rating}</div>
+                <div class="label">Dew Point</div>
+                <div class="value" style="${fogRisk ? 'color:#ffa500' : ''}">
+                  ${hour.dewpoint != null ? `${hour.dewpoint}°C` : '—'}
+                  ${fogRisk ? ' ⚠️' : ''}
+                </div>
               </div>
               <div class="detail-cell">
                 <div class="label">Weather</div>
                 <div class="value">${hour.weather?.description}</div>
               </div>
+              ${layersStr ? html`
+              <div class="detail-cell" style="grid-column: 1 / -1; text-align: left;">
+                <div class="label">Cloud layers</div>
+                <div class="value" style="font-size: 0.75rem; color: #ccc;">${layersStr}</div>
+              </div>` : ''}
+              ${hour.seeing != null ? html`
+              <div class="detail-cell" style="grid-column: 1 / -1; text-align: left;">
+                <div class="label">Seeing (7Timer)</div>
+                <div class="value" style="color: ${seeingColor(hour.seeing)}">
+                  ${hour.seeing_label} &mdash; ${hour.seeing}/8
+                </div>
+              </div>` : ''}
             </div>
           `
         : ''}
