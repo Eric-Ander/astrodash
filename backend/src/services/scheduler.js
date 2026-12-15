@@ -1,6 +1,25 @@
 const cron = require('node-cron');
 const notificationService = require('../services/notificationService');
 const forecastLogService = require('../services/forecastLogService');
+const weatherService = require('../services/weatherService');
+
+const MONITORED_LOCATIONS = [
+  { name: 'Basel',      lat: 47.56, lon: 7.59 },
+  { name: 'Schopfheim', lat: 47.65, lon: 7.82 },
+  { name: 'Feldberg',   lat: 47.87, lon: 8.00 },
+];
+
+async function fetchMonitoredForecasts() {
+  for (const loc of MONITORED_LOCATIONS) {
+    try {
+      const tonight = await weatherService.getTonightForecast(loc.lat, loc.lon);
+      forecastLogService.logForecastHours(loc.lat, loc.lon, loc.name, tonight.forecast);
+      console.log(`📍 Logged forecast for ${loc.name} (${tonight.forecast.length} hours)`);
+    } catch (err) {
+      console.error(`❌ Failed to log forecast for ${loc.name}:`, err.message);
+    }
+  }
+}
 
 /**
  * Initialize cron jobs for notifications
@@ -18,6 +37,16 @@ function initializeScheduler() {
       await notificationService.checkAndSendNotifications();
     } catch (error) {
       console.error('❌ Error in scheduled notification check:', error);
+    }
+  });
+
+  // Auto-fetch tonight's forecast for monitored locations at 20:00 UTC
+  cron.schedule('0 20 * * *', async () => {
+    console.log('📍 Auto-fetching forecasts for monitored locations...');
+    try {
+      await fetchMonitoredForecasts();
+    } catch (error) {
+      console.error('❌ Error in monitored forecast fetch:', error);
     }
   });
 
