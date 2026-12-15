@@ -1,5 +1,6 @@
 const cron = require('node-cron');
 const notificationService = require('../services/notificationService');
+const forecastLogService = require('../services/forecastLogService');
 
 /**
  * Initialize cron jobs for notifications
@@ -17,6 +18,16 @@ function initializeScheduler() {
       await notificationService.checkAndSendNotifications();
     } catch (error) {
       console.error('❌ Error in scheduled notification check:', error);
+    }
+  });
+
+  // Backfill ERA5 actuals daily at 06:00 UTC (ERA5 has ~5-day delay)
+  cron.schedule('0 6 * * *', async () => {
+    console.log('📊 Running forecast accuracy backfill...');
+    try {
+      await forecastLogService.backfillActuals();
+    } catch (error) {
+      console.error('❌ Error in forecast accuracy backfill:', error);
     }
   });
 

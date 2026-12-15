@@ -119,6 +119,37 @@ const initDb = () => {
     ON user_card_preferences(user_id, enabled)
   `);
 
+  // Forecast accuracy log — stores predicted cloud cover per hour
+  // UNIQUE on (lat, lon, target_time) keeps the first forecast for each slot
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS forecast_log (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      lat REAL NOT NULL,
+      lon REAL NOT NULL,
+      location_name TEXT,
+      forecast_made_at INTEGER NOT NULL,
+      target_time INTEGER NOT NULL,
+      predicted_clouds INTEGER NOT NULL,
+      predicted_clouds_low INTEGER,
+      predicted_clouds_mid INTEGER,
+      predicted_clouds_high INTEGER,
+      predicted_precip_prob INTEGER,
+      actual_clouds INTEGER,
+      backfilled_at INTEGER,
+      UNIQUE(lat, lon, target_time)
+    )
+  `);
+
+  db.exec(`
+    CREATE INDEX IF NOT EXISTS idx_forecast_log_location
+    ON forecast_log(lat, lon, target_time)
+  `);
+
+  db.exec(`
+    CREATE INDEX IF NOT EXISTS idx_forecast_log_backfill
+    ON forecast_log(actual_clouds, target_time)
+  `);
+
   console.log('Database initialized successfully');
 };
 

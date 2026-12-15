@@ -1,0 +1,20 @@
+{
+  "id": "forecast-accuracy",
+  "name": "Forecast Accuracy",
+  "description": "Predicted vs actual cloud cover — how reliable are forecasts for your location?",
+  "version": "1.0.0",
+  "icon": "📊",
+  "category": "analytics",
+  "defaultEnabled": true,
+  "defaultPosition": 6,
+  "requiresAuth": false,
+  "requiresLocation": true,
+  "dataSource": {
+    "endpoint": "/data",
+    "refreshInterval": 3600
+  },
+  "size": {
+    "default": "large",
+    "options": ["large"]
+  }
+}

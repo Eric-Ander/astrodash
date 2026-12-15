@@ -4,6 +4,7 @@ const router = express.Router();
 const weatherService = require(path.join(global.appRoot, 'services', 'weatherService'));
 const astronomyScoreService = require(path.join(global.appRoot, 'services', 'astronomyScoreService'));
 const moonPhaseService = require(path.join(global.appRoot, 'services', 'moonPhaseService'));
+const forecastLogService = require(path.join(global.appRoot, 'services', 'forecastLogService'));
 
 /**
  * GET /api/cards/hourly-forecast/data
@@ -38,6 +39,9 @@ router.get('/data', async (req, res) => {
         tonightForecast.forecast
       );
 
+      // Log forecast hours for accuracy tracking (fire-and-forget)
+      forecastLogService.logForecastHours(lat, lon, null, tonightForecast.forecast);
+
       res.json({
         mode: 'tonight',
         tonight: {
@@ -54,6 +58,10 @@ router.get('/data', async (req, res) => {
 
       const nights = multiDay.nights.map((night, index) => {
         const processed = astronomyScoreService.processNightForecast(night.forecast);
+
+        // Log each night's forecast hours
+        forecastLogService.logForecastHours(lat, lon, null, night.forecast);
+
         return {
           date: night.date,
           night_start: night.night_start,
