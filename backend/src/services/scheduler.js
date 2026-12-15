@@ -39,15 +39,17 @@ function initializeScheduler() {
     }
   });
 
-  // Auto-fetch tonight's forecast for monitored locations at 20:00 UTC
-  cron.schedule('0 20 * * *', async () => {
-    console.log('📍 Auto-fetching forecasts for monitored locations...');
-    try {
-      await fetchMonitoredForecasts();
-    } catch (error) {
-      console.error('❌ Error in monitored forecast fetch:', error);
-    }
-  });
+  // Auto-fetch tonight's forecast for monitored locations at 20:00, 22:00, 00:00 UTC
+  for (const hour of [20, 22, 0]) {
+    cron.schedule(`0 ${hour} * * *`, async () => {
+      console.log('📍 Auto-fetching forecasts for monitored locations...');
+      try {
+        await fetchMonitoredForecasts();
+      } catch (error) {
+        console.error('❌ Error in monitored forecast fetch:', error);
+      }
+    });
+  }
 
   // Backfill ERA5 actuals daily at 06:00 UTC (ERA5 has ~5-day delay)
   cron.schedule('0 6 * * *', async () => {
