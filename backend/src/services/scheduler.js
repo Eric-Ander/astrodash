@@ -4,9 +4,9 @@ const forecastLogService = require('../services/forecastLogService');
 const weatherService = require('../services/weatherService');
 
 const MONITORED_LOCATIONS = [
-  { name: 'Basel',      lat: 47.56, lon: 7.59 },
-  { name: 'Schopfheim', lat: 47.65, lon: 7.82 },
-  { name: 'Feldberg',   lat: 47.87, lon: 8.00 },
+  { name: 'Basel',    lat: 47.56, lon: 7.59 },
+  { name: 'Gersbach', lat: 47.67, lon: 7.86 },  // ~870 m, near Schopfheim
+  { name: 'Feldberg', lat: 47.87, lon: 8.00 },  // 1493 m
 ];
 
 async function fetchMonitoredForecasts() {
