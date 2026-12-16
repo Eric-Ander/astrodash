@@ -20,10 +20,7 @@ const listUsers = (req, res) => {
     res.json(result);
   } catch (error) {
     console.error('Error listing users:', error);
-    res.status(500).json({
-      error: 'Failed to list users',
-      message: error.message
-    });
+    res.status(500).json({ error: 'Failed to list users' });
   }
 };
 
@@ -46,10 +43,7 @@ const getUser = (req, res) => {
     res.json(user);
   } catch (error) {
     console.error('Error getting user:', error);
-    res.status(500).json({
-      error: 'Failed to get user',
-      message: error.message
-    });
+    res.status(500).json({ error: 'Failed to get user' });
   }
 };
 
@@ -167,10 +161,7 @@ const getStats = (req, res) => {
     res.json(stats);
   } catch (error) {
     console.error('Error getting stats:', error);
-    res.status(500).json({
-      error: 'Failed to get statistics',
-      message: error.message
-    });
+    res.status(500).json({ error: 'Failed to get statistics' });
   }
 };
 

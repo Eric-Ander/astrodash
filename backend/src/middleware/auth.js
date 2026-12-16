@@ -20,13 +20,21 @@ const authenticateToken = (req, res, next) => {
     // Verify token
     const decoded = authService.verifyToken(token);
 
-    // Get user from database to check admin status
-    const user = db.prepare('SELECT id, email, is_admin FROM users WHERE id = ?').get(decoded.userId);
+    // Get user from database to check admin status and password change time
+    const user = db.prepare('SELECT id, email, is_admin, password_changed_at FROM users WHERE id = ?').get(decoded.userId);
 
     if (!user) {
       return res.status(401).json({
         error: 'User not found',
         message: 'User account no longer exists'
+      });
+    }
+
+    // Reject tokens issued before a password change
+    if (user.password_changed_at && decoded.iat * 1000 < user.password_changed_at) {
+      return res.status(401).json({
+        error: 'Token invalidated',
+        message: 'Password was changed. Please log in again.'
       });
     }
 
@@ -41,7 +49,7 @@ const authenticateToken = (req, res, next) => {
   } catch (error) {
     return res.status(403).json({
       error: 'Invalid token',
-      message: error.message
+      message: 'Invalid or expired token'
     });
   }
 };

@@ -147,7 +147,8 @@ const resetUserPassword = async (userId, newPassword) => {
   }
 
   const passwordHash = await bcrypt.hash(newPassword, SALT_ROUNDS);
-  db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(passwordHash, userId);
+  db.prepare('UPDATE users SET password_hash = ?, password_changed_at = ? WHERE id = ?')
+    .run(passwordHash, Date.now(), userId);
 
   return { success: true, message: 'Password reset successfully' };
 };

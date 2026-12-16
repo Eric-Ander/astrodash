@@ -1,6 +1,15 @@
 const nodemailer = require('nodemailer');
 const { Resend } = require('resend');
 
+function escapeHtml(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#x27;');
+}
+
 class EmailService {
   constructor() {
     this.provider = null; // 'resend' or 'smtp'
@@ -46,6 +55,7 @@ class EmailService {
   }
 
   getEmailTemplate(locationName, forecast) {
+    const safeName = escapeHtml(locationName);
     return `
       <!DOCTYPE html>
       <html>
@@ -127,7 +137,7 @@ class EmailService {
           <p>Perfect conditions for stargazing tonight</p>
         </div>
         <div class="content">
-          <h2>📍 ${locationName}</h2>
+          <h2>📍 ${safeName}</h2>
           <p>Great news! The forecast shows excellent conditions for astronomy tonight.</p>
 
           <div class="forecast-box">
@@ -161,7 +171,7 @@ class EmailService {
           </p>
         </div>
         <div class="footer">
-          <p>You received this email because you enabled notifications for ${locationName}.</p>
+          <p>You received this email because you enabled notifications for ${safeName}.</p>
           <p>To manage your notification settings, visit AstroDash and go to Saved Locations.</p>
           <p style="margin-top: 20px;">
             <a href="${process.env.APP_URL || 'https://astrodash.ch'}" style="color: #3b82f6;">AstroDash</a>

@@ -19,21 +19,23 @@ const PORT = process.env.PORT || 3000;
 // Initialize notification scheduler
 initializeScheduler();
 
-// Security middleware
-// Note: Security headers are set by nginx reverse proxy
-// We disable them here to avoid duplicates
+// Security middleware — helmet provides defence-in-depth even behind nginx
 app.use(helmet({
-  contentSecurityPolicy: false,      // Handled by nginx
-  xFrameOptions: false,              // Handled by nginx
-  xContentTypeOptions: false,        // Handled by nginx
-  referrerPolicy: false,             // Handled by nginx
-  crossOriginOpenerPolicy: false,    // Handled by nginx
-  crossOriginResourcePolicy: false,  // Handled by nginx
+  contentSecurityPolicy: false,      // Set by nginx with richer policy
+  crossOriginOpenerPolicy: false,
+  crossOriginResourcePolicy: false,
   originAgentCluster: false
 }));
 
-// Enable CORS
-app.use(cors());
+// Enable CORS — restrict to known origins in production
+const corsOrigins = process.env.CORS_ORIGINS
+  ? process.env.CORS_ORIGINS.split(',')
+  : ['https://astrodash.ch', 'https://staging.astrodash.ch'];
+app.use(cors(
+  process.env.NODE_ENV === 'production'
+    ? { origin: corsOrigins, credentials: true }
+    : { origin: true, credentials: true }
+));
 
 // Compression middleware
 app.use(compression());

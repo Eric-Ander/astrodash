@@ -1,22 +1,18 @@
 FROM node:18-alpine
 
-# Set working directory
 WORKDIR /app
 
-# Copy package files
 COPY package*.json ./
-
-# Install dependencies
 RUN npm install --production
 
-# Copy application files
 COPY . .
 
-# Create data directory for SQLite
-RUN mkdir -p /app/data
+RUN addgroup -S app && adduser -S app -G app && \
+    mkdir -p /app/data && \
+    chown -R app:app /app
 
-# Expose port
+USER app
+
 EXPOSE 3000
 
-# Start the application
 CMD ["node", "src/app.js"]

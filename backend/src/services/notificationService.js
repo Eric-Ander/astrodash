@@ -38,10 +38,10 @@ class NotificationService {
 
       for (const location of locations) {
         try {
-          const shouldNotify = await this.checkLocationConditions(location);
-          
-          if (shouldNotify) {
-            await this.sendNotification(location);
+          const forecastResult = await this.checkLocationConditions(location);
+
+          if (forecastResult && forecastResult.shouldNotify) {
+            await this.sendNotification(location, forecastResult);
             sentCount++;
             
             // Add small delay between emails to avoid overwhelming SMTP server
@@ -98,11 +98,9 @@ class NotificationService {
   }
 
   /**
-   * Send notification email
+   * Send notification email for a location whose conditions are already confirmed
    */
-  async sendNotification(location) {
-    const result = await this.checkLocationConditions(location);
-    
+  async sendNotification(location, result) {
     if (!result || !result.shouldNotify) {
       return;
     }

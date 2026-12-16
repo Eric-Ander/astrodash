@@ -61,12 +61,17 @@ const initDb = () => {
     )
   `);
 
-  // Migration: Add is_admin column if it doesn't exist (for existing databases)
+  // Migrations for existing databases
   const columns = db.prepare("PRAGMA table_info(users)").all();
   const hasIsAdmin = columns.some(col => col.name === 'is_admin');
   if (!hasIsAdmin) {
     db.exec(`ALTER TABLE users ADD COLUMN is_admin INTEGER DEFAULT 0`);
     console.log('Added is_admin column to users table');
+  }
+  const hasPasswordChangedAt = columns.some(col => col.name === 'password_changed_at');
+  if (!hasPasswordChangedAt) {
+    db.exec(`ALTER TABLE users ADD COLUMN password_changed_at INTEGER`);
+    console.log('Added password_changed_at column to users table');
   }
 
   // Saved locations table

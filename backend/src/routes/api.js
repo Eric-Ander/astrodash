@@ -1,5 +1,6 @@
 const express = require('express');
 const router = express.Router();
+const { rateLimit } = require('express-rate-limit');
 const weatherController = require('../controllers/weatherController');
 const eventsController = require('../controllers/eventsController');
 const authController = require('../controllers/authController');
@@ -7,9 +8,17 @@ const cardPreferencesController = require('../controllers/cardPreferencesControl
 const userManagementController = require('../controllers/userManagementController');
 const { authenticateToken, requireAdmin } = require('../middleware/auth');
 
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  message: { error: 'Too many attempts', message: 'Please try again later' },
+  standardHeaders: true,
+  legacyHeaders: false
+});
+
 // Authentication routes
-router.post('/auth/register', authController.register.bind(authController));
-router.post('/auth/login', authController.login.bind(authController));
+router.post('/auth/register', authLimiter, authController.register.bind(authController));
+router.post('/auth/login', authLimiter, authController.login.bind(authController));
 router.get('/auth/profile', authenticateToken, authController.getProfile.bind(authController));
 
 // Saved locations routes (protected)
