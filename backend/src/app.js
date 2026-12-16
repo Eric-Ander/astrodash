@@ -19,12 +19,21 @@ const PORT = process.env.PORT || 3000;
 // Initialize notification scheduler
 initializeScheduler();
 
-// Security middleware — helmet provides defence-in-depth even behind nginx
+// Security headers are set by nginx. Helmet is kept only to strip X-Powered-By.
 app.use(helmet({
-  contentSecurityPolicy: false,      // Set by nginx with richer policy
+  contentSecurityPolicy: false,
+  crossOriginEmbedderPolicy: false,
   crossOriginOpenerPolicy: false,
   crossOriginResourcePolicy: false,
-  originAgentCluster: false
+  dnsPrefetchControl: false,
+  frameguard: false,
+  hsts: false,
+  ieNoOpen: false,
+  noSniff: false,
+  originAgentCluster: false,
+  permittedCrossDomainPolicies: false,
+  referrerPolicy: false,
+  xssFilter: false
 }));
 
 // Enable CORS — restrict to known origins in production
