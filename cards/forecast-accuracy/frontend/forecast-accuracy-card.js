@@ -188,7 +188,7 @@ class ForecastAccuracyCard extends BaseCard {
   renderSummary() {
     const d = this._data;
     if (!d || !d.stats) {
-      return html`<div class="summary-row"><span style="color:#888">No accuracy data yet — check back in 5 days</span></div>`;
+      return html`<div class="summary-row"><span style="color:#888">${this._pendingShort(d)}</span></div>`;
     }
     const { stats } = d;
     return html`
@@ -217,8 +217,7 @@ class ForecastAccuracyCard extends BaseCard {
           <div style="font-size:2rem; margin-bottom:8px">📊</div>
           <div>No comparisons yet.</div>
           <div style="margin-top:6px; color:#666; font-size:0.8rem">
-            Forecasts are being logged now. ERA5 actual data becomes available after 5 days.<br>
-            Check back on <strong style="color:#aaa">${this._fiveDaysFromNow()}</strong>.
+            ${this._pendingLong(d)}
           </div>
         </div>
       `;
@@ -289,10 +288,30 @@ class ForecastAccuracyCard extends BaseCard {
     `;
   }
 
-  _fiveDaysFromNow() {
-    const d = new Date();
-    d.setDate(d.getDate() + 5);
-    return d.toLocaleDateString('en-CH', { month: 'short', day: 'numeric' });
+  _fmtDate(ts) {
+    return new Date(ts * 1000).toLocaleString('en-CH', {
+      month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit',
+    });
+  }
+
+  _pendingShort(d) {
+    const p = d?.pending;
+    if (!p || p.count === 0) return 'No forecasts logged for this location yet';
+    return `${p.count} hours logged — first comparison ${this._fmtDate(p.expected_at)}`;
+  }
+
+  _pendingLong(d) {
+    const p = d?.pending;
+    if (!p || p.count === 0) {
+      return html`No forecasts have been logged for this location yet. Open the hourly forecast
+        here once; comparisons follow about 5 days after the forecast night.`;
+    }
+    return html`${p.count} forecast hours logged since
+      <strong style="color:#aaa">${this._fmtDate(p.first_target_time)}</strong>.
+      ERA5 actuals lag about 5 days and are fetched daily at 06:00 UTC.<br>
+      First comparison expected
+      <strong style="color:#aaa">${this._fmtDate(p.expected_at)}</strong>${p.overdue
+        ? html` <span style="color:#e9a545">(overdue: ERA5 data may be delayed)</span>` : ''}.`;
   }
 }
 

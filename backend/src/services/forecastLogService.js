@@ -96,6 +96,10 @@ async function backfillActuals() {
 
     try {
       const era5 = await fetchEra5(lat, lon, minDate, maxDate);
+      if (era5?.error) {
+        console.error(`ERA5 archive refused ${lat},${lon} (${minDate}..${maxDate}): ${era5.reason}`);
+        continue;
+      }
       const times = era5?.hourly?.time ?? [];
       const clouds = era5?.hourly?.cloudcover ?? [];
 
@@ -127,6 +131,36 @@ async function backfillActuals() {
   if (filled > 0) console.log(`📊 Forecast accuracy: backfilled ${filled} hourly observations`);
 }
 
+// Backfill runs daily at 06:00 UTC and only fills hours older than 5 days.
+const BACKFILL_HOUR_UTC = 6;
+const BACKFILL_DELAY_S = 5 * 86400;
+
+// When will the first logged-but-unfilled hour be compared?
+function getPendingInfo(rLat, rLon) {
+  const p = db.prepare(`
+    SELECT COUNT(*) AS count, MIN(target_time) AS first_target_time
+    FROM forecast_log
+    WHERE lat = ? AND lon = ? AND actual_clouds IS NULL
+  `).get(rLat, rLon);
+
+  if (!p || p.count === 0) return { count: 0, first_target_time: null, expected_at: null };
+
+  // First daily backfill run at which first_target_time < run - 5 days
+  const eligible = p.first_target_time + BACKFILL_DELAY_S + 1;
+  const run = new Date(eligible * 1000);
+  run.setUTCHours(BACKFILL_HOUR_UTC, 0, 0, 0);
+  if (run.getTime() / 1000 < eligible) run.setUTCDate(run.getUTCDate() + 1);
+  const nowS = Date.now() / 1000;
+  // Overdue: ERA5 may lag a little; next run is tomorrow 06:00 UTC at the latest
+  if (run.getTime() / 1000 < nowS) {
+    const next = new Date();
+    next.setUTCHours(BACKFILL_HOUR_UTC, 0, 0, 0);
+    if (next.getTime() / 1000 < nowS) next.setUTCDate(next.getUTCDate() + 1);
+    return { count: p.count, first_target_time: p.first_target_time, expected_at: Math.floor(next.getTime() / 1000), overdue: true };
+  }
+  return { count: p.count, first_target_time: p.first_target_time, expected_at: Math.floor(run.getTime() / 1000), overdue: false };
+}
+
 function getAccuracyData(lat, lon, limit = 90) {
   const rLat = round2(lat);
   const rLon = round2(lon);
@@ -140,7 +174,7 @@ function getAccuracyData(lat, lon, limit = 90) {
     LIMIT ?
   `).all(rLat, rLon, limit);
 
-  if (rows.length === 0) return { rows: [], stats: null };
+  if (rows.length === 0) return { rows: [], stats: null, pending: getPendingInfo(rLat, rLon) };
 
   const diffs = rows.map(r => Math.abs(r.predicted_clouds - r.actual_clouds));
   const mae = Math.round(diffs.reduce((a, b) => a + b, 0) / diffs.length);
