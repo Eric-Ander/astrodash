@@ -25,14 +25,20 @@ function describeError(err) {
 
 async function logOneLocation(loc) {
   const tonight = await weatherService.getTonightForecast(loc.lat, loc.lon);
-  forecastLogService.logForecastHours(loc.lat, loc.lon, loc.name, tonight.forecast);
+  // The user's label stays in saved_locations only
+  forecastLogService.logForecastHours(loc.lat, loc.lon, loc.saved ? null : loc.name, tonight.forecast);
   console.log(`📍 Logged forecast for ${loc.name} (${tonight.forecast.length} hours)`);
 }
 
-// Saved locations (of all users) are logged as well, so the Forecast Accuracy
-// card has data there without anyone opening the hourly forecast first.
-// MONITORED_SAVED_LOCATIONS=false turns this off; MONITORED_SAVED_MAX caps how
-// many extra locations are fetched per run (each one is an Open-Meteo call).
+// Saved locations are logged as well, so the Forecast Accuracy card has data
+// there without anyone opening the hourly forecast first.
+// - MONITORED_SAVED_LOCATIONS=false turns this off.
+// - MONITORED_SAVED_SCOPE=admins (default) uses only admin users' locations;
+//   'all' includes every user's saved locations.
+// - MONITORED_SAVED_MAX caps how many extra locations are fetched per run
+//   (each one is an Open-Meteo call).
+// Privacy: only coordinates rounded to ~1 km are sent to Open-Meteo/7Timer and
+// stored in forecast_log, and the user's own label is not copied there.
 const DEFAULT_SAVED_MAX = 10;
 
 // Same rounding as forecast_log (2 decimals, ~1 km), so duplicates collapse
@@ -47,10 +53,13 @@ function getSavedLocations() {
 
   // Favourites first, then oldest saved first, so a newly saved location
   // never pushes out one that already has a logging history.
+  const allUsers = process.env.MONITORED_SAVED_SCOPE === 'all';
   const rows = db.prepare(`
-    SELECT location_name, lat, lon, is_favorite, created_at
-    FROM saved_locations
-    ORDER BY is_favorite DESC, created_at ASC, id ASC
+    SELECT s.lat, s.lon
+    FROM saved_locations s
+    JOIN users u ON u.id = s.user_id
+    ${allUsers ? '' : 'WHERE u.is_admin = 1'}
+    ORDER BY s.is_favorite DESC, s.created_at ASC, s.id ASC
   `).all();
 
   const seen = new Set(FIXED_LOCATIONS.map(l => coordKey(l.lat, l.lon)));
@@ -61,7 +70,7 @@ function getSavedLocations() {
     if (seen.has(key)) continue;
     seen.add(key);
     if (result.length >= max) { skipped++; continue; }
-    result.push({ name: row.location_name, lat: row.lat, lon: row.lon });
+    result.push({ name: `Saved ${result.length + 1}`, lat: round2(row.lat), lon: round2(row.lon), saved: true });
   }
   if (skipped > 0) {
     console.log(`📍 ${skipped} saved location(s) not logged (MONITORED_SAVED_MAX=${max})`);
