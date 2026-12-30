@@ -303,8 +303,9 @@ class ForecastAccuracyCard extends BaseCard {
   _pendingLong(d) {
     const p = d?.pending;
     if (!p || p.count === 0) {
-      return html`No forecasts have been logged for this location yet. Open the hourly forecast
-        here once; comparisons follow about 5 days after the forecast night.`;
+      return html`No forecasts have been logged for this location yet. Save it as a location
+        (logged every evening) or open the hourly forecast here once; comparisons follow
+        about 5 days after the forecast night.`;
     }
     return html`${p.count} forecast hours logged since
       <strong style="color:#aaa">${this._fmtDate(p.first_target_time)}</strong>.

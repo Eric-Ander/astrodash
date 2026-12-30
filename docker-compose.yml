@@ -22,6 +22,9 @@ services:
       - NOTIFICATION_SCHEDULE=${NOTIFICATION_SCHEDULE:-0 14 * * *}
       - ENABLE_DEBUG=${ENABLE_DEBUG:-false}
       - MONITORED_FORECASTS=${MONITORED_FORECASTS:-true}
+      - MONITORED_SAVED_LOCATIONS=${MONITORED_SAVED_LOCATIONS:-true}
+      - MONITORED_SAVED_SCOPE=${MONITORED_SAVED_SCOPE:-admins}
+      - MONITORED_SAVED_MAX=${MONITORED_SAVED_MAX:-10}
     volumes:
       - ${DATA_DIR:-./backend/data}:/app/data
       - ./frontend/public:/app/frontend/public:ro
