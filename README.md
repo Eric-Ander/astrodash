@@ -33,6 +33,8 @@ AstroWeather is a web application that provides astronomical weather forecasts t
   - Humidity (15% weight)
   - Precipitation probability (15% weight)
 - **Best Observation Time**: Automatically identifies the optimal hour for stargazing
+- **Forecast Accuracy**: Predicted vs. actual cloud cover (ERA5) for Basel, Gersbach and
+  saved locations, logged every evening. Details: [docs/FORECAST_ACCURACY.md](docs/FORECAST_ACCURACY.md)
 - **Mobile Responsive**: Works seamlessly on all devices
 - **Forecast Caching**: Reduces API calls and improves performance
 - **Secure HTTPS**: SSL certificate with custom domain

@@ -21,6 +21,7 @@ This document describes how to set up a fresh Ubuntu server, harden its security
 13. [Promote the First Admin User](#13-promote-the-first-admin-user)
 14. [Updating Staging and Production](#14-updating-staging-and-production)
 15. [Security Checklist](#15-security-checklist)
+16. [Database Backup](#16-database-backup)
 
 ---
 
@@ -368,8 +369,11 @@ mkdir -p backend/data/staging
 ### Start the Staging Container
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.staging.yml up -d --build
+./deploy.sh staging
 ```
+
+`deploy.sh` pulls `main`, sets the container name, port 3001, `backend/data/staging` and
+`MONITORED_FORECASTS=false` (staging does not log forecasts), then runs `docker compose up -d --build`.
 
 ### Verify It Is Running
 
@@ -378,10 +382,12 @@ docker compose -f docker-compose.yml -f docker-compose.staging.yml up -d --build
 docker ps
 
 # Check application logs
-docker compose -f docker-compose.yml -f docker-compose.staging.yml logs --tail=30
+docker logs astrodash-staging --tail=30
 ```
 
-The container should show as `Up` (it may show `unhealthy` briefly on first start while the health check initialises – this is normal).
+The container should show as `Up (healthy)`. It may show `starting` for up to 40 s on first start.
+If it stays `unhealthy`, check that the healthcheck in `docker-compose.yml` uses `127.0.0.1` and not
+`localhost` (fixed in PR #3; `localhost` can resolve to `::1` inside the container).
 
 Visit `https://staging.yourdomain.com` in your browser.
 
@@ -431,8 +437,11 @@ mkdir -p backend/data/production
 ### Start the Production Container
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+./deploy.sh prod
 ```
+
+This uses container `astrodash-prod`, port 3002 and `backend/data/production`. Production logs the
+nightly forecasts for the Forecast Accuracy card (see [docs/FORECAST_ACCURACY.md](docs/FORECAST_ACCURACY.md)).
 
 ### Create Nginx Config for Production
 
@@ -532,6 +541,9 @@ Log out and back in to the application. The **User Management** option will appe
 
 > **Note:** Staging and production have separate databases. You need to create accounts and promote admins separately in each environment.
 
+> **Forecast Accuracy:** by default only admin users' saved locations are logged every evening
+> (`MONITORED_SAVED_SCOPE=admins`). See [docs/FORECAST_ACCURACY.md](docs/FORECAST_ACCURACY.md).
+
 ---
 
 ## 14. Updating Staging and Production
@@ -554,8 +566,8 @@ Log out and back in to the application. The **User Management** option will appe
 
 ```bash
 cd ~/astrodash-staging
-git pull origin main
-docker compose -f docker-compose.yml -f docker-compose.staging.yml up -d --build
+git checkout main
+./deploy.sh staging
 ```
 
 Or to test a feature branch:
@@ -565,7 +577,7 @@ cd ~/astrodash-staging
 git fetch origin
 git checkout your-feature-branch
 git pull origin your-feature-branch
-docker compose -f docker-compose.yml -f docker-compose.staging.yml up -d --build
+./deploy.sh staging   # also merges the latest main into the branch
 ```
 
 ### Merge Feature Branch to Main
@@ -586,8 +598,8 @@ Only deploy to production from the `main` branch:
 
 ```bash
 cd ~/astrodash-prod
-git pull origin main
-docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+git checkout main
+./deploy.sh prod
 ```
 
 ### Quick Reference Commands
@@ -595,13 +607,13 @@ docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
 **Deploy to staging (one-liner):**
 
 ```bash
-cd ~/astrodash-staging && git pull origin main && docker compose -f docker-compose.yml -f docker-compose.staging.yml up -d --build
+cd ~/astrodash-staging && ./deploy.sh staging
 ```
 
 **Deploy to production (one-liner):**
 
 ```bash
-cd ~/astrodash-prod && git pull origin main && docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+cd ~/astrodash-prod && ./deploy.sh prod
 ```
 
 ### View Logs
@@ -609,13 +621,16 @@ cd ~/astrodash-prod && git pull origin main && docker compose -f docker-compose.
 **Staging:**
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.staging.yml logs --tail=50 -f
+docker logs astrodash-staging --tail=50 -f
 ```
 
 **Production:**
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.prod.yml logs --tail=50 -f
+docker logs astrodash-prod --tail=50 -f
+
+# Nightly forecast logging and ERA5 backfill only
+docker logs astrodash-prod 2>&1 | grep -E "📍|❌|📊" | tail -30
 ```
 
 ---
@@ -635,3 +650,39 @@ Run these commands to verify your setup:
 | Nginx config valid | `sudo nginx -t` |
 | Nginx security headers | `curl -I https://staging.yourdomain.com` |
 | Application is running | `docker ps` |
+
+---
+
+## 16. Database Backup
+
+> **Status (2026-12-30):** no automatic backup is set up on the server yet, neither a cron job nor a
+> Contabo snapshot. Until then the database exists only once.
+
+Each environment has one SQLite file: users, saved locations, card preferences and the forecast log
+for the Forecast Accuracy card.
+
+| Environment | File on the host |
+|---|---|
+| Production | `~/astrodash-prod/backend/data/production/astrodash.db` |
+| Staging | `~/astrodash-staging/backend/data/staging/astrodash.db` |
+
+The database runs in WAL mode, so a plain `cp` of the `.db` file while the app runs can miss recent
+writes. Use SQLite's online backup instead, which is safe while the container is running:
+
+```bash
+docker exec astrodash-prod node -e "
+require('better-sqlite3')('/app/data/astrodash.db')
+  .backup('/app/data/backup.db').then(() => console.log('backup ok'));"
+mkdir -p ~/backups
+mv ~/astrodash-prod/backend/data/production/backup.db ~/backups/astrodash-prod-$(date +%Y%m%d).db
+```
+
+To run it every night, put the commands in `~/backup-astrodash.sh`, add
+`find ~/backups -name 'astrodash-prod-*.db' -mtime +14 -delete` to keep two weeks, and schedule it
+with `crontab -e`, for example at 03:30: `30 3 * * * ~/backup-astrodash.sh`. A copy on the same
+server does not help if the server is lost, so also copy `~/backups` off the server (for example
+with rclone, or with Contabo snapshots).
+
+To restore: stop the container, replace `astrodash.db` with the backup, delete any
+`astrodash.db-wal` and `astrodash.db-shm` next to it, start the container again.
+

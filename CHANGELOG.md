@@ -2,6 +2,33 @@
 
 All notable changes to AstroWeather will be documented in this file.
 
+## [Unreleased] - 2026-12
+
+### Added
+- **Forecast Accuracy card** (2026-12-15): compares predicted cloud cover with
+  ERA5 actuals. Basel and Gersbach are logged at 20/22/00 UTC, actuals are
+  backfilled daily at 06:00 UTC. See [docs/FORECAST_ACCURACY.md](docs/FORECAST_ACCURACY.md).
+- **Saved locations logged every evening** (PR #4): the nightly job also logs
+  saved locations, so the card has data there without opening the hourly
+  forecast first. Admin users' locations only by default
+  (`MONITORED_SAVED_SCOPE`), coordinates rounded to ~1 km, labels not copied,
+  at most `MONITORED_SAVED_MAX` (10) extra locations per run.
+  `MONITORED_SAVED_LOCATIONS=false` turns it off.
+
+### Fixed
+- **Forecast Accuracy empty state** (PR #2): shows the real date of the first
+  comparison instead of a "today + 5 days" date that never moved.
+- **Nightly logging failing with Open-Meteo HTTP 503** (PR #3): runs moved to
+  :07, 5 s between locations, retries after 2/5/10 minutes, clearer error log.
+- **Containers shown as "unhealthy"** (PR #3): healthcheck uses `127.0.0.1`
+  instead of `localhost` (which can resolve to `::1` inside the container).
+
+### Changed
+- Staging no longer logs monitored forecasts (`MONITORED_FORECASTS=false` in
+  `deploy.sh staging`), so only production calls Open-Meteo for it.
+- Deployment simplified to one `docker-compose.yml` plus `deploy.sh [staging|prod]`
+  (2026-12-14).
+
 ## [1.2.0] - 2025-02-01
 
 ### Added
