@@ -2,8 +2,9 @@ const cron = require('node-cron');
 const notificationService = require('../services/notificationService');
 const forecastLogService = require('../services/forecastLogService');
 const weatherService = require('../services/weatherService');
+const db = require('../config/database');
 
-const MONITORED_LOCATIONS = [
+const FIXED_LOCATIONS = [
   { name: 'Basel',    lat: 47.56, lon: 7.59 },
   { name: 'Gersbach', lat: 47.67, lon: 7.86 },  // ~870 m, near Schopfheim
 ];
@@ -28,8 +29,59 @@ async function logOneLocation(loc) {
   console.log(`📍 Logged forecast for ${loc.name} (${tonight.forecast.length} hours)`);
 }
 
+// Saved locations (of all users) are logged as well, so the Forecast Accuracy
+// card has data there without anyone opening the hourly forecast first.
+// MONITORED_SAVED_LOCATIONS=false turns this off; MONITORED_SAVED_MAX caps how
+// many extra locations are fetched per run (each one is an Open-Meteo call).
+const DEFAULT_SAVED_MAX = 10;
+
+// Same rounding as forecast_log (2 decimals, ~1 km), so duplicates collapse
+const round2 = (v) => Math.round(v * 100) / 100;
+const coordKey = (lat, lon) => `${round2(lat)},${round2(lon)}`;
+
+function getSavedLocations() {
+  if (process.env.MONITORED_SAVED_LOCATIONS === 'false') return [];
+  const parsedMax = parseInt(process.env.MONITORED_SAVED_MAX, 10);
+  const max = Number.isFinite(parsedMax) && parsedMax >= 0 ? parsedMax : DEFAULT_SAVED_MAX;
+  if (max === 0) return [];
+
+  // Favourites first, then oldest saved first, so a newly saved location
+  // never pushes out one that already has a logging history.
+  const rows = db.prepare(`
+    SELECT location_name, lat, lon, is_favorite, created_at
+    FROM saved_locations
+    ORDER BY is_favorite DESC, created_at ASC, id ASC
+  `).all();
+
+  const seen = new Set(FIXED_LOCATIONS.map(l => coordKey(l.lat, l.lon)));
+  const result = [];
+  let skipped = 0;
+  for (const row of rows) {
+    const key = coordKey(row.lat, row.lon);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    if (result.length >= max) { skipped++; continue; }
+    result.push({ name: row.location_name, lat: row.lat, lon: row.lon });
+  }
+  if (skipped > 0) {
+    console.log(`📍 ${skipped} saved location(s) not logged (MONITORED_SAVED_MAX=${max})`);
+  }
+  return result;
+}
+
+function getMonitoredLocations() {
+  let saved = [];
+  try {
+    saved = getSavedLocations();
+  } catch (err) {
+    console.error('❌ Could not read saved locations for forecast logging:', err.message);
+  }
+  return [...FIXED_LOCATIONS, ...saved];
+}
+
 async function fetchMonitoredForecasts() {
-  let pending = [...MONITORED_LOCATIONS];
+  let pending = getMonitoredLocations();
+  console.log(`📍 Logging ${pending.length} location(s): ${pending.map(l => l.name).join(', ')}`);
 
   for (let attempt = 0; pending.length > 0; attempt++) {
     const failed = [];
@@ -68,7 +120,7 @@ function initializeScheduler() {
     }
   });
 
-  // Auto-fetch tonight's forecast for monitored locations at 20:07, 22:07, 00:07 UTC
+  // Auto-fetch tonight's forecast for Basel, Gersbach and saved locations at 20:07, 22:07, 00:07 UTC
   // (a few minutes past the hour, away from the top-of-hour request peak).
   // Set MONITORED_FORECASTS=false (e.g. on staging) to avoid duplicate API load.
   const monitoredEnabled = process.env.MONITORED_FORECASTS !== 'false';
@@ -109,4 +161,4 @@ function initializeScheduler() {
   }
 }
 
-module.exports = { initializeScheduler };
+module.exports = { initializeScheduler, getMonitoredLocations };
